@@ -53,13 +53,29 @@
             [[GeJieFloatWindow sharedWindow] show];
         });
         
-        // Dynamically load the original shopeehook.dylib if it exists
-        // so that its core functionalities (unban, memory hooking) are active.
-        void *handle = dlopen("/Library/MobileSubstrate/DynamicLibraries/shopeehook.dylib", RTLD_LAZY);
-        if (handle) {
-            NSLog(@"[GeJie] Successfully loaded original shopeehook.dylib");
-        } else {
-            NSLog(@"[GeJie] Failed to load shopeehook.dylib");
+        // Dynamically load the original shopeehook libraries if they exist.
+        // Prefer rootless path first, then fall back to rootful path.
+        NSArray<NSString *> *candidatePaths = @[
+            @"/var/jb/Library/MobileSubstrate/DynamicLibraries/shopeehook.dylib",
+            @"/Library/MobileSubstrate/DynamicLibraries/shopeehook.dylib"
+        ];
+        for (NSString *path in candidatePaths) {
+            void *handle = dlopen([path UTF8String], RTLD_LAZY);
+            if (handle) {
+                NSLog(@"[GeJie] Successfully loaded shopeehook from %s", [path UTF8String]);
+                break;
+            }
+        }
+        NSArray<NSString *> *sbCandidatePaths = @[
+            @"/var/jb/Library/MobileSubstrate/DynamicLibraries/shopeehookSB.dylib",
+            @"/Library/MobileSubstrate/DynamicLibraries/shopeehookSB.dylib"
+        ];
+        for (NSString *path in sbCandidatePaths) {
+            void *handle = dlopen([path UTF8String], RTLD_LAZY);
+            if (handle) {
+                NSLog(@"[GeJie] Successfully loaded shopeehookSB from %s", [path UTF8String]);
+                break;
+            }
         }
     });
 }
