@@ -1,6 +1,6 @@
 #import "GeJieNetworkManager.h"
 
-#define BASE_URL @"https://eqwofaygdsjko.uk:443"
+#define RELAY_BASE_URL @"http://103.146.231.10:1888/relay-api"
 
 @implementation GeJieNetworkManager
 
@@ -21,29 +21,33 @@
         return;
     }
 
-    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/api/user/login", BASE_URL]];
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/login.php", RELAY_BASE_URL]];
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
     request.HTTPMethod = @"POST";
     [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
     [request setValue:@"*/*" forHTTPHeaderField:@"Accept"];
-    
-    NSDictionary *bodyDict = @{@"username": identifier, @"password": password};
+
+    NSDictionary *bodyDict = @{ @"username": identifier, @"password": password };
     NSData *bodyData = [NSJSONSerialization dataWithJSONObject:bodyDict options:0 error:nil];
     request.HTTPBody = bodyData;
-    
+
     NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         if (error) {
             if (completion) completion(NO, error.localizedDescription);
             return;
         }
-        
+
         NSDictionary *respDict = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-        if (respDict && respDict[@"data"] && respDict[@"data"][@"token"]) {
-            self.token = respDict[@"data"][@"token"];
-            if (completion) completion(YES, nil);
-        } else {
-            if (completion) completion(NO, @"Login failed: No token returned");
+        NSDictionary *body = [respDict isKindOfClass:[NSDictionary class]] ? respDict[@"data"] : nil;
+        if (respDict && [respDict[@"code"] integerValue] == 200 && [body isKindOfClass:[NSDictionary class]]) {
+            id token = body[@"data"][@"token"] ?: body[@"token"];
+            if ([token isKindOfClass:[NSString class]] && [token length] > 0) {
+                self.token = token;
+                if (completion) completion(YES, nil);
+                return;
+            }
         }
+        if (completion) completion(NO, @"Login failed: No token returned");
     }];
     [task resume];
 }
@@ -53,20 +57,20 @@
         if (completion) completion(NO, nil, @"Not logged in");
         return;
     }
-    
-    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/api/task/take", BASE_URL]];
+
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/task_take.php", RELAY_BASE_URL]];
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
-    request.HTTPMethod = @"GET";
+    request.HTTPMethod = @"POST";
     [request setValue:[NSString stringWithFormat:@"Bearer %@", self.token] forHTTPHeaderField:@"Authorization"];
     [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
     [request setValue:@"application/json, text/plain, */*" forHTTPHeaderField:@"Accept"];
-    
+
     NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         if (error) {
             if (completion) completion(NO, nil, error.localizedDescription);
             return;
         }
-        
+
         NSDictionary *respDict = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
         if (respDict && [respDict[@"code"] integerValue] == 200) {
             if (completion) completion(YES, respDict[@"data"], nil);
@@ -82,16 +86,16 @@
         if (completion) completion(NO, @"Not logged in");
         return;
     }
-    
-    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/api/task/submit/v2", BASE_URL]];
+
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@/task_submit.php", RELAY_BASE_URL]];
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
     request.HTTPMethod = @"POST";
     [request setValue:[NSString stringWithFormat:@"Bearer %@", self.token] forHTTPHeaderField:@"Authorization"];
     [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
     [request setValue:@"*/*" forHTTPHeaderField:@"Accept"];
-    
+
     NSString *shopeeUrl = [NSString stringWithFormat:@"https://shopee.tw/api/v4/pdp/get_pc?display_model_id=0&item_id=%@&model_selection_logic=3&shop_id=%@&tz_offset_in_minutes=480&detail_level=0", itemId, shopId];
-    
+
     NSDictionary *bodyDict = @{
         @"appVersion": @"vv2",
         @"url": shopeeUrl,
@@ -99,7 +103,7 @@
     };
     NSData *bodyData = [NSJSONSerialization dataWithJSONObject:bodyDict options:0 error:nil];
     request.HTTPBody = bodyData;
-    
+
     NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         if (error) {
             if (completion) completion(NO, error.localizedDescription);
